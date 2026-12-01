@@ -17,3 +17,7 @@ resources/js/routes
 resources/js/wayfinder
 .claude
 .phpunit.cache
+.idea
+.mcp.json
+.php-cs-fixer.cache
+.phpunit.result.cache

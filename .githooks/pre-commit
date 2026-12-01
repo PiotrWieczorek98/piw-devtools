@@ -11,8 +11,8 @@ fi
 
 status=0
 
-$run "echo \"$files\" | xargs vendor/bin/rector process --dry-run --no-progress-bar" || status=1
-$run "echo \"$files\" | xargs vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff --path-mode=intersection --show-progress=none" || status=1
+$run "echo \"$files\" | xargs vendor/bin/rector process --config=.config/rector.php --dry-run --no-progress-bar" || status=1
+$run "echo \"$files\" | xargs vendor/bin/php-cs-fixer fix --config=.config/php-cs-fixer.php --dry-run --diff --path-mode=intersection --show-progress=none" || status=1
 
 if [ $status -ne 0 ]; then
     echo

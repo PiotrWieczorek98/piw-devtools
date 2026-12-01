@@ -54,12 +54,12 @@
             "@php artisan dev"
         ],
         "fix": [
-            "rector process",
-            "php-cs-fixer fix"
+            "rector process --config=.config/rector.php",
+            "php-cs-fixer fix --config=.config/php-cs-fixer.php"
         ],
         "fix:check": [
-            "rector process --dry-run",
-            "php-cs-fixer fix --dry-run --diff"
+            "rector process --config=.config/rector.php --dry-run",
+            "php-cs-fixer fix --config=.config/php-cs-fixer.php --dry-run --diff"
         ],
         "hooks:install": [
             "git config core.hooksPath .githooks"
@@ -72,7 +72,7 @@
             "@test"
         ],
         "types:check": [
-            "phpstan analyse"
+            "phpstan analyse --configuration=.config/phpstan.neon"
         ],
         "test": [
             "@php artisan config:clear --ansi",

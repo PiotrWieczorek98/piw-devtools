@@ -4,6 +4,7 @@ services:
     app:
         build:
             context: .
+            dockerfile: docker/Dockerfile
             args:
                 VITE_APP_NAME: ${APP_NAME:-Laravel}
         image: piw-devtools

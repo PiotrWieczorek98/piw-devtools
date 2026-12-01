@@ -2,6 +2,7 @@ services:
     app:
         build:
             context: .
+            dockerfile: docker/Dockerfile
             target: dev
         image: piw-devtools-dev
         ports:
