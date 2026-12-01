@@ -9,15 +9,17 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
-        laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
-            refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500],
-                }),
-            ],
-        }),
+        // Unit tests don't need it, and it refuses to start when CI is set.
+        !process.env.VITEST &&
+            laravel({
+                input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                refresh: true,
+                fonts: [
+                    bunny('Instrument Sans', {
+                        weights: [400, 500],
+                    }),
+                ],
+            }),
         inertia(),
         react(),
         babel({
