@@ -7,10 +7,12 @@ import JsonFormatter from '@/components/tools/json-formatter';
 import Generators from '@/components/tools/generators';
 import PhpToJson from '@/components/tools/php-to-json';
 import Reference from '@/components/tools/reference';
+import TextDiff from '@/components/tools/text-diff';
 import { cn } from '@/lib/utils';
 
 const tools = [
     { key: 'json', label: 'JSON formatter', component: JsonFormatter },
+    { key: 'diff', label: 'Diff', component: TextDiff },
     { key: 'php', label: 'PHP ⇄ JSON', component: PhpToJson },
     { key: 'base64', label: 'Base64', component: Base64Tool },
     { key: 'generators', label: 'Generators', component: Generators },
