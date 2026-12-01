@@ -1,7 +1,9 @@
 services:
     app:
-        build: .
-        image: piw-devtools
+        build:
+            context: .
+            target: dev
+        image: piw-devtools-dev
         ports:
             - '8000:8000'
             - '5173:5173'
