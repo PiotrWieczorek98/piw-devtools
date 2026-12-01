@@ -342,3 +342,51 @@ export function diffTexts(
 
     return rows;
 }
+
+export type FoldedRow =
+    | { kind: 'row'; row: DiffRow }
+    | { kind: 'fold'; start: number; count: number };
+
+/**
+ * Hides runs of unchanged rows further than `context` rows from any change.
+ * A fold is only made when it hides more than one row; `start` identifies it.
+ */
+export function foldUnchanged(rows: DiffRow[], context: number): FoldedRow[] {
+    const nearChange = rows.map(() => false);
+
+    rows.forEach((row, index) => {
+        if (row.type === 'change') {
+            const from = Math.max(0, index - context);
+            const to = Math.min(rows.length - 1, index + context);
+
+            for (let i = from; i <= to; i++) {
+                nearChange[i] = true;
+            }
+        }
+    });
+
+    const result: FoldedRow[] = [];
+    let index = 0;
+
+    while (index < rows.length) {
+        let end = index;
+
+        while (end < rows.length && !nearChange[end]) {
+            end++;
+        }
+
+        if (end - index > 1) {
+            result.push({ kind: 'fold', start: index, count: end - index });
+        } else if (end > index) {
+            result.push({ kind: 'row', row: rows[index] });
+        }
+
+        if (end < rows.length) {
+            result.push({ kind: 'row', row: rows[end] });
+        }
+
+        index = end + 1;
+    }
+
+    return result;
+}

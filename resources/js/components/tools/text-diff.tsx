@@ -1,11 +1,20 @@
 import { ArrowLeftRight } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
+import { loadMemory } from '@/components/tools/json-formatter';
+import type { MemorySlot } from '@/components/tools/json-formatter';
 import { textareaClassName } from '@/components/tools/shared';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { useStoredState } from '@/hooks/use-stored-state';
-import { diffTexts, prepareText } from '@/lib/text-diff';
+import { diffTexts, foldUnchanged, prepareText } from '@/lib/text-diff';
 import type { DiffOptions, DiffSide } from '@/lib/text-diff';
 import { cn } from '@/lib/utils';
 
@@ -82,6 +91,41 @@ function DiffCells({
     );
 }
 
+/** Picks a JSON formatter memory slot; slots are read when the menu opens, so they're always current. */
+function MemoryPicker({ onLoad }: { onLoad: (text: string) => void }) {
+    const [slots, setSlots] = useState<MemorySlot[]>([]);
+    const filled = slots
+        .map((slot, index) => ({ ...slot, index }))
+        .filter((slot) => slot.text.trim() !== '');
+
+    return (
+        <Select
+            value=""
+            onOpenChange={(open) => open && setSlots(loadMemory())}
+            onValueChange={(index) => onLoad(slots[Number(index)].text)}
+        >
+            <SelectTrigger size="sm" aria-label="Load from memory">
+                <SelectValue placeholder="Load from memory" />
+            </SelectTrigger>
+            <SelectContent>
+                {filled.length === 0 ? (
+                    <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                        Memory is empty. Save slots in the JSON formatter.
+                    </p>
+                ) : (
+                    filled.map((slot) => (
+                        <SelectItem key={slot.index} value={String(slot.index)}>
+                            {slot.title || `Slot ${slot.index + 1}`}
+                        </SelectItem>
+                    ))
+                )}
+            </SelectContent>
+        </Select>
+    );
+}
+
+const CONTEXT_LINES = 3;
+
 export default function TextDiff() {
     const [left, setLeft] = useStoredState('diff-left', '');
     const [right, setRight] = useStoredState('diff-right', '');
@@ -92,6 +136,11 @@ export default function TextDiff() {
         ignoreWhitespace: false,
         ignoreCase: false,
     });
+    const [hideUnchanged, setHideUnchanged] = useStoredState(
+        'diff-hide-unchanged',
+        true,
+    );
+    const [openedFolds, setOpenedFolds] = useState<number[]>([]);
 
     const hasInput = left !== '' || right !== '';
     const rows = hasInput
@@ -107,6 +156,15 @@ export default function TextDiff() {
     const added = rows.filter(
         (row) => row.type === 'change' && row.right,
     ).length;
+    const items = hideUnchanged
+        ? foldUnchanged(rows, CONTEXT_LINES).flatMap((item) =>
+              item.kind === 'fold' && openedFolds.includes(item.start)
+                  ? rows
+                        .slice(item.start, item.start + item.count)
+                        .map((row) => ({ kind: 'row' as const, row }))
+                  : [item],
+          )
+        : rows.map((row) => ({ kind: 'row' as const, row }));
 
     return (
         <div className="grid gap-6">
@@ -128,15 +186,18 @@ export default function TextDiff() {
                     <div key={field.id} className="grid content-start gap-2">
                         <div className="flex items-center justify-between gap-2">
                             <Label htmlFor={field.id}>{field.label}</Label>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={field.value === ''}
-                                onClick={() => field.set('')}
-                            >
-                                Clear
-                            </Button>
+                            <div className="flex gap-2">
+                                <MemoryPicker onLoad={field.set} />
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={field.value === ''}
+                                    onClick={() => field.set('')}
+                                >
+                                    Clear
+                                </Button>
+                            </div>
                         </div>
                         <textarea
                             id={field.id}
@@ -165,6 +226,18 @@ export default function TextDiff() {
                         <Label htmlFor={`diff-${key}`}>{label}</Label>
                     </div>
                 ))}
+                <div className="flex items-center gap-2">
+                    <Checkbox
+                        id="diff-hide-unchanged"
+                        checked={hideUnchanged}
+                        onCheckedChange={(checked) =>
+                            setHideUnchanged(checked === true)
+                        }
+                    />
+                    <Label htmlFor="diff-hide-unchanged">
+                        Hide unchanged lines
+                    </Label>
+                </div>
                 <Button
                     type="button"
                     variant="outline"
@@ -198,20 +271,36 @@ export default function TextDiff() {
                     </p>
                     <div className="max-h-[70vh] overflow-auto rounded-md border bg-white/50 dark:bg-transparent">
                         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] font-mono text-sm leading-5">
-                            {rows.map((row, index) => (
-                                <Fragment key={index}>
-                                    <DiffCells
-                                        side={row.left}
-                                        tone="removed"
-                                        changed={row.type === 'change'}
-                                    />
-                                    <DiffCells
-                                        side={row.right}
-                                        tone="added"
-                                        changed={row.type === 'change'}
-                                    />
-                                </Fragment>
-                            ))}
+                            {items.map((item, index) =>
+                                item.kind === 'fold' ? (
+                                    <button
+                                        key={index}
+                                        type="button"
+                                        onClick={() =>
+                                            setOpenedFolds([
+                                                ...openedFolds,
+                                                item.start,
+                                            ])
+                                        }
+                                        className="col-span-4 border-y bg-muted/60 px-3 py-0.5 text-left font-sans text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    >
+                                        Show {item.count} unchanged lines
+                                    </button>
+                                ) : (
+                                    <Fragment key={index}>
+                                        <DiffCells
+                                            side={item.row.left}
+                                            tone="removed"
+                                            changed={item.row.type === 'change'}
+                                        />
+                                        <DiffCells
+                                            side={item.row.right}
+                                            tone="added"
+                                            changed={item.row.type === 'change'}
+                                        />
+                                    </Fragment>
+                                ),
+                            )}
                         </div>
                     </div>
                 </section>

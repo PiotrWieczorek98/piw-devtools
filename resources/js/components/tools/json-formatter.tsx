@@ -1,5 +1,5 @@
 import { CircleCheck, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import InputError from '@/components/input-error';
 import {
     CopyButton,
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLinkedHeight } from '@/hooks/use-linked-height';
-import { useStoredState } from '@/hooks/use-stored-state';
+import { useStoredState, writeStored } from '@/hooks/use-stored-state';
 import { locateJsonError } from '@/lib/json-error';
 import { formatJson } from '@/lib/json-format';
 import { cn } from '@/lib/utils';
@@ -25,13 +25,15 @@ function validate(text: string): string | undefined {
 
 const MEMORY_STORAGE_KEY = 'json-formatter-slots';
 
-type MemorySlot = { title: string; text: string };
+export type MemorySlot = { title: string; text: string };
 
-function loadMemory(): MemorySlot[] {
-    const defaults = [
-        { title: '', text: '' },
-        { title: '', text: '' },
-    ];
+const emptySlots: MemorySlot[] = [
+    { title: '', text: '' },
+    { title: '', text: '' },
+];
+
+export function loadMemory(): MemorySlot[] {
+    const defaults = emptySlots;
 
     try {
         const saved = JSON.parse(
@@ -61,15 +63,15 @@ function loadMemory(): MemorySlot[] {
 }
 
 function Memory({ onLoad }: { onLoad: (text: string) => void }) {
-    const [slots, setSlots] = useState(loadMemory);
+    const [slots, setStateSlots] = useState<MemorySlot[]>(emptySlots);
 
-    useEffect(() => {
-        try {
-            localStorage.setItem(MEMORY_STORAGE_KEY, JSON.stringify(slots));
-        } catch {
-            // Storage full or blocked; slots just won't persist.
-        }
-    }, [slots]);
+    // Restore after hydration (before paint) so the server-rendered markup still matches.
+    useLayoutEffect(() => setStateSlots(loadMemory()), []);
+
+    const setSlots = (next: MemorySlot[]) => {
+        setStateSlots(next);
+        writeStored(MEMORY_STORAGE_KEY, next);
+    };
 
     const updateSlot = (index: number, change: Partial<MemorySlot>) =>
         setSlots(

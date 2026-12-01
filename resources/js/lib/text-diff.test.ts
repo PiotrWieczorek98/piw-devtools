@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { diffKeys, diffTexts, prepareText } from './text-diff';
+import { diffKeys, diffTexts, foldUnchanged, prepareText } from './text-diff';
 import type { DiffOptions } from './text-diff';
 
 const plain: DiffOptions = {
@@ -78,4 +78,24 @@ test('JSON is reformatted and keys sorted, plain text is left alone', () => {
     ).toBe('{\n  "a": {\n    "c": 2,\n    "d": 1\n  },\n  "b": 1\n}');
     expect(prepareText('b\na', { ...plain, formatJson: true })).toBe('b\na');
     expect(prepareText('b\na', { ...plain, sortLines: true })).toBe('a\nb');
+});
+
+test('unchanged lines far from a change are folded', () => {
+    const left = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const right = [...left];
+    right[5] = 'F';
+
+    const folded = foldUnchanged(
+        diffTexts(left.join('\n'), right.join('\n'), plain),
+        1,
+    );
+
+    expect(
+        folded.map((item) =>
+            item.kind === 'fold'
+                ? `fold ${item.start}+${item.count}`
+                : (item.row.left?.number ?? item.row.right?.number),
+        ),
+        // A lone unchanged row (line 8) is shown rather than folded.
+    ).toEqual(['fold 0+4', 5, 6, 7, 8]);
 });
