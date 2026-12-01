@@ -10,4 +10,10 @@ class HomePageTest extends TestCase
     {
         $this->get(route('home'))->assertOk()->assertSeeHtml('<meta name="robots" content="noindex, nofollow, noarchive">');
     }
+
+    public function test_ignores_unknown_appearance_cookie_values(): void
+    {
+        $this->withUnencryptedCookie('appearance', "dark';alert(1);'")
+            ->get(route('home'))->assertOk()->assertSeeHtml("const appearance = 'system';")->assertDontSeeHtml('alert(1)');
+    }
 }

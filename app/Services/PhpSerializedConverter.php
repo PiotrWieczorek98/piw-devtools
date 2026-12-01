@@ -9,6 +9,14 @@ use JsonException;
 class PhpSerializedConverter
 {
     /**
+     * Upper bound on the converted output. References (R:/r:) let a few hundred bytes of
+     * serialized input expand exponentially, so the result is budgeted while it is built.
+     */
+    private const int MAX_OUTPUT_BYTES = 10_000_000;
+
+    private int $remainingBytes = 0;
+
+    /**
      * Convert a PHP serialized string into JSON.
      *
      * @throws InvalidArgumentException
@@ -25,6 +33,8 @@ class PhpSerializedConverter
         if ($value === false && $input !== serialize(false)) {
             throw new InvalidArgumentException('Invalid PHP serialized string.');
         }
+
+        $this->remainingBytes = self::MAX_OUTPUT_BYTES;
 
         try {
             return json_encode($this->normalize($value), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION);
@@ -77,6 +87,14 @@ class PhpSerializedConverter
      */
     private function normalize(mixed $value): mixed
     {
+        // Each value costs far more in memory than in JSON, so it is charged 32 bytes plus its string length.
+        // That caps a result at ~300k values; a 1 MB input without references can't hold more than ~250k.
+        $this->remainingBytes -= 32 + (is_string($value) ? strlen($value) : 0);
+
+        if ($this->remainingBytes < 0) {
+            throw new InvalidArgumentException('The result would be larger than 10 MB.');
+        }
+
         if (is_object($value)) {
             $properties = (array) $value;
             $normalized = ['__class' => $properties['__PHP_Incomplete_Class_Name'] ?? $value::class];

@@ -24,6 +24,20 @@ class ToolControllerTest extends TestCase
             ->assertExactJson(['json' => '{"__class":"App\\\\Thing","secret":"a","prot":1}']);
     }
 
+    public function test_rejects_serialized_references_that_expand_exponentially(): void
+    {
+        // Each level holds the level below twice, the second time by reference: 2^40 leaves from ~700 bytes.
+        $levels = 40;
+        $input = 's:1:"x";';
+
+        for ($level = $levels; $level >= 1; $level--) {
+            $input = 'a:2:{i:0;'.$input.'i:1;R:'.($level + 1).';}';
+        }
+
+        $this->postJson(route('tools.php-to-json'), ['input' => $input])
+            ->assertJsonValidationErrors(['input' => 'larger than 10 MB']);
+    }
+
     public function test_reports_invalid_serialized_input(): void
     {
         $this->postJson(route('tools.php-to-json'), ['input' => 'a:1:{s:3:"ab";i:1;}'])->assertJsonValidationErrors(['input']);
