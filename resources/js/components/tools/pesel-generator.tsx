@@ -1,6 +1,5 @@
-import { useHttp } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import InputError from '@/components/input-error';
 import { GenerateButton, NumberList } from '@/components/tools/shared';
 import { Input } from '@/components/ui/input';
@@ -12,20 +11,43 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { describePesel } from '@/lib/pesel';
-import { pesel } from '@/routes/tools';
+import { describePesel, generatePesel } from '@/lib/pesel';
+import type { PeselSex } from '@/lib/pesel';
 
 export default function PeselGenerator() {
-    const http = useHttp<
-        { count: number; birth_date: string; sex: string },
-        { numbers: string[] }
-    >({ count: 5, birth_date: '', sex: 'any' });
+    const [count, setCount] = useState(5);
+    const [birthDate, setBirthDate] = useState('');
+    const [sex, setSex] = useState<PeselSex>('any');
+    const [numbers, setNumbers] = useState<string[]>([]);
+    const [errors, setErrors] = useState<{
+        count?: string;
+        birthDate?: string;
+    }>({});
 
     const generate = (event?: FormEvent) => {
         event?.preventDefault();
-        void http.post(pesel.url());
+
+        if (!Number.isInteger(count) || count < 1 || count > 100) {
+            setErrors({ count: 'Choose between 1 and 100.' });
+
+            return;
+        }
+
+        const generated = Array.from({ length: count }, () =>
+            generatePesel(birthDate, sex),
+        );
+
+        if (generated.includes(null)) {
+            setErrors({ birthDate: 'Pick a date between 1800 and 2299.' });
+
+            return;
+        }
+
+        setErrors({});
+        setNumbers(generated as string[]);
     };
 
+    // Generate after mount, not during render, so server and client markup match.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => generate(), []);
 
@@ -39,12 +61,10 @@ export default function PeselGenerator() {
                         type="number"
                         min={1}
                         max={100}
-                        value={http.data.count}
-                        onChange={(e) =>
-                            http.setData('count', Number(e.target.value))
-                        }
+                        value={count}
+                        onChange={(e) => setCount(Number(e.target.value))}
                     />
-                    <InputError message={http.errors.count} />
+                    <InputError message={errors.count} />
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="pesel-birth-date">
@@ -55,18 +75,16 @@ export default function PeselGenerator() {
                         type="date"
                         min="1800-01-01"
                         max="2299-12-31"
-                        value={http.data.birth_date}
-                        onChange={(e) =>
-                            http.setData('birth_date', e.target.value)
-                        }
+                        value={birthDate}
+                        onChange={(e) => setBirthDate(e.target.value)}
                     />
-                    <InputError message={http.errors.birth_date} />
+                    <InputError message={errors.birthDate} />
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="pesel-sex">Sex</Label>
                     <Select
-                        value={http.data.sex}
-                        onValueChange={(value) => http.setData('sex', value)}
+                        value={sex}
+                        onValueChange={(value) => setSex(value as PeselSex)}
                     >
                         <SelectTrigger id="pesel-sex" className="w-full">
                             <SelectValue />
@@ -77,12 +95,11 @@ export default function PeselGenerator() {
                             <SelectItem value="female">Female</SelectItem>
                         </SelectContent>
                     </Select>
-                    <InputError message={http.errors.sex} />
                 </div>
-                <GenerateButton processing={http.processing} />
+                <GenerateButton />
             </form>
             <NumberList
-                numbers={http.response?.numbers ?? []}
+                numbers={numbers}
                 describe={(number) => {
                     const details = describePesel(number);
 

@@ -56,16 +56,11 @@ export function CopyButton({
     );
 }
 
-export function GenerateButton({ processing }: { processing: boolean }) {
+export function GenerateButton() {
     const [clicks, setClicks] = useState(0);
 
     return (
-        <Button
-            type="submit"
-            disabled={processing}
-            className="disabled:opacity-100"
-            onClick={() => setClicks(clicks + 1)}
-        >
+        <Button type="submit" onClick={() => setClicks(clicks + 1)}>
             <RefreshCw
                 key={clicks}
                 className={cn(
