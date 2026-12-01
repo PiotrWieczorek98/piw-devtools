@@ -2,10 +2,11 @@
 
 Small set of developer tools in the browser.
 
+- Generators: PESEL and NIP, plus real company NIPs and postal codes for testing
 - JSON formatter with saved memory slots
-- PHP serialized ⇄ JSON
+- Text and JSON diff
 - Base64 encode / decode
-- PESEL and NIP generators
+- PHP serialized ⇄ JSON
 
 Built with Laravel 13, Inertia, React and Tailwind.
 
@@ -24,14 +25,15 @@ Open http://localhost:8000.
 docker compose -f compose.prod.yaml up -d --build
 ```
 
-Builds the assets, runs migrations and serves the app on port 8000 for a reverse proxy. Set `APP_URL` in `.env` to the public URL.
+Serves the app on port 8000 for a reverse proxy. Set `APP_URL` in `.env` to the public URL. Run the same command again after every update.
 
 ## Commands
 
 Run inside the container (`docker compose exec app sh`):
 
 ```sh
-php artisan test     # tests
+php artisan test     # PHP tests
+npm test             # frontend tests
 composer fix         # Rector + PHP CS Fixer
 composer fix:check   # same, dry run
 npm run check        # frontend lint and format
